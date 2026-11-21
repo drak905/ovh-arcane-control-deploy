@@ -1,0 +1,95 @@
+name: arcane
+
+# Arcane v3 (Docker control center) reachable only over Tailscale. Design A:
+# ts-arcane and arcane sit on one named bridge network. Tailscale Serve proxies to http://arcane:3552,
+# so restarting either container does not strand the other, and 3552 is not open on the tailnet IP.
+# No ports are published on the host. WARNING: Arcane has the Docker socket, which is root on this VPS.
+# Deploy: python scripts/deploy.py stage|sidecar|up  (two steps: ARCANE_APP_URL needs the sidecar's DNS name)
+# SSH recovery: cd /opt/arcane/docker && docker compose -p arcane --env-file /opt/arcane/.env up -d --force-recreate
+
+services:
+  ts-arcane:
+    image: tailscale/tailscale:v1.104.7
+    container_name: ts-arcane
+    # No hostname key here: it would make the name 'arcane' resolve to this container itself (via /etc/hosts), not to Arcane.
+    restart: unless-stopped
+    networks:
+      - arcane-net
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:-arcane}
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/ts-serve.json
+      TS_USERSPACE: "false"
+      # false: with true, tailscale rewrites resolv.conf to 100.100.100.100 and Serve cannot resolve the Docker name "arcane".\n      # Arcane has its own namespace here, so it does not need tailnet DNS from the sidecar.\n      TS_ACCEPT_DNS: "false"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      - /opt/arcane/ts-state:/var/lib/tailscale
+      - ./ts-config:/config:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    mem_limit: 256m
+    labels:
+      com.getarcaneapp.arcane.updater: "false"
+      com.getarcaneapp.arcane.update-check: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:9002/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:v3.1.1
+    container_name: arcane
+    restart: unless-stopped
+    cgroup: host
+    networks:
+      - arcane-net
+    depends_on:
+      ts-arcane:
+        condition: service_healthy
+    environment:
+      ARCANE_APP_URL: ${ARCANE_APP_URL:-}
+      ARCANE_ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY:?missing}
+      ARCANE_PROJECTS_DIRECTORY: /opt/stacks
+      ARCANE_ANALYTICS_ENABLED: "false"
+      ARCANE_TRUSTED_PROXIES: 172.20.0.0/24
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/arcane/data:/app/data
+      - /opt/stacks:/opt/stacks
+    mem_limit: 512m
+    labels:
+      com.getarcaneapp.arcane.updater: "false"
+      com.getarcaneapp.arcane.update-check: "false"
+    healthcheck:
+      test: ["CMD", "./arcane", "health", "--timeout", "2s"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+networks:
+  arcane-net:
+    name: arcane_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
