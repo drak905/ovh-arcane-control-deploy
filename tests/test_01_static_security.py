@@ -35,7 +35,7 @@ def test_compose_name_and_services(compose):
 def test_images_pinned_exact(compose):
     arc, ts = _svc(compose)
     assert re.fullmatch(r"(ghcr\.io|docker\.io)/getarcaneapp/manager:v\d+\.\d+\.\d+", arc["image"])
-    assert arc["image"].endswith(":v3.1.1")
+    assert arc["image"].endswith(":v3.2.1")
     assert re.fullmatch(r"tailscale/tailscale:v\d+\.\d+\.\d+", ts["image"])
     text = COMPOSE.read_text(encoding="utf-8")
     assert not re.search(r":(latest|stable|next|v\d+|v\d+\.\d+)\s*$", text, re.M)

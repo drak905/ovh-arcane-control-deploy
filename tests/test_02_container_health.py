@@ -17,7 +17,7 @@ def test_container_running_healthy(vps, name):
 
 
 def test_images_are_the_pinned_tags(vps):
-    assert inspect(vps, "arcane")["Config"]["Image"].endswith("getarcaneapp/manager:v3.1.1")
+    assert inspect(vps, "arcane")["Config"]["Image"].endswith("getarcaneapp/manager:v3.2.1")
     assert inspect(vps, "ts-arcane")["Config"]["Image"] == "tailscale/tailscale:v1.104.7"
 
 
