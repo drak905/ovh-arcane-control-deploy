@@ -18,7 +18,7 @@ Uptime Kuma (separate project) is the alerting tool. Arcane is the repair tool. 
 
 | Path | What it is |
 | --- | --- |
-| `docker/compose.yaml` | `ts-arcane` (Tailscale) and `arcane` (v3.1.1), pinned images, labels that exclude both from auto update |
+| `docker/compose.yaml` | `ts-arcane` (Tailscale) and `arcane` (v3.2.1), pinned images, labels that exclude both from auto update |
 | `docker/ts-config/ts-serve.json` | Serve: HTTPS 443 to `http://arcane:3552`. Funnel is off |
 | `scripts/deploy.py` | From the PC: `init-env`, `audit`, `stage`, `sidecar`, `up`, `drop-key`, `status` |
 | `scripts/backup_arcane.sh` | Daily 03:30 backup, run by `/etc/cron.d/arcane-backup` as root |
